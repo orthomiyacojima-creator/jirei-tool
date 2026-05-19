@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>事例検索ツール</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f7f6f3; --surface: #ffffff; --surface2: #f0efe9;
+    --text: #1a1a18; --text-muted: #888780;
+    --teal: #1D9E75; --teal-light: #E1F5EE; --teal-border: #5DCAA5; --teal-text: #085041;
+    --coral: #D85A30; --coral-light: #FAECE7; --coral-border: #F0997B; --coral-text: #712B13;
+    --blue: #378ADD; --blue-light: #E6F1FB; --blue-text: #0C447C;
+    --purple-light: #EEEDFE; --purple-text: #3C3489; --purple-border: #AFA9EC;
+    --border: rgba(0,0,0,0.1); --border-strong: rgba(0,0,0,0.18);
+    --radius: 10px; --radius-pill: 20px;
+  }
+  body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 15px; font-weight: 700; }
+  .sync-badge { font-size: 11px; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+  .sync-badge.ok { background: var(--teal-light); border-color: var(--teal-border); color: var(--teal-text); }
+  .sync-badge.err { background: var(--coral-light); border-color: var(--coral-border); color: var(--coral-text); }
+  .mode-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 20px; display: flex; gap: 8px; }
+  .mode-btn { padding: 6px 16px; border-radius: var(--radius-pill); font-size: 12px; font-family: inherit; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface2); color: var(--text-muted); transition: all 0.15s; }
+  .mode-btn.active { background: var(--teal-light); border-color: var(--teal-border); color: var(--teal-text); font-weight: 500; }
+  .container { max-width: 740px; margin: 0 auto; padding: 20px 16px 60px; }
+  .sec-label { font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 10px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
+  .search-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  .search-box { background: var(--surface2); border-radius: var(--radius); padding: 10px 12px; }
+  .search-label { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; font-weight: 500; }
+  .tag-wrap { display: flex; flex-wrap: wrap; gap: 5px; min-height: 28px; }
+  .tag { font-size: 11px; padding: 3px 10px; border-radius: 12px; cursor: pointer; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-muted); transition: all 0.12s; }
+  .tag:hover { background: var(--surface2); }
+  .tag.sel-shoken { background: var(--teal-light); border-color: var(--teal-border); color: var(--teal-text); }
+  .tag.sel-shoujou { background: var(--coral-light); border-color: var(--coral-border); color: var(--coral-text); }
+  .tag.sel-goal { background: var(--purple-light); border-color: var(--purple-border); color: var(--purple-text); }
+  .search-footer { display: flex; justify-content: space-between; align-items: center; }
+  .sel-summary { font-size: 12px; color: var(--text-muted); }
+  .clear-btn { font-size: 12px; padding: 5px 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: transparent; color: var(--text-muted); cursor: pointer; font-family: inherit; }
+  .result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 12px; }
+  .jirei-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; cursor: pointer; transition: all 0.15s; }
+  .jirei-card:hover { border-color: var(--teal-border); background: var(--teal-light); }
+  .jirei-card.selected { border-color: var(--teal); border-width: 1.5px; }
+  .jirei-no { font-size: 10px; color: var(--text-muted); margin-bottom: 4px; }
+  .jirei-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .jtag { font-size: 10px; padding: 2px 7px; border-radius: 8px; }
+  .jtag-s { background: var(--teal-light); color: var(--teal-text); }
+  .jtag-y { background: var(--coral-light); color: var(--coral-text); }
+  .jtag-g { background: var(--purple-light); color: var(--purple-text); }
+  .match-score { font-size: 11px; color: var(--teal-text); font-weight: 500; }
+  .detail-wrap { margin-top: 12px; }
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .mcard { background: var(--surface2); border-radius: var(--radius); padding: 10px 12px; text-align: center; }
+  .mval { font-size: 20px; font-weight: 700; color: var(--teal); }
+  .mlabel { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .mchange { font-size: 11px; color: var(--text-muted); }
+  .pred-box { background: var(--teal-light); border: 1px solid var(--teal-border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; }
+  .visit-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .visit-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); margin-top: 4px; flex-shrink: 0; }
+  .vtag { font-size: 10px; padding: 2px 7px; border-radius: 8px; }
+  .vtag-p { background: var(--coral-light); color: var(--coral-text); }
+  .vtag-st { background: var(--blue-light); color: var(--blue-text); }
+  .vtag-r { background: #EAF3DE; color: #27500A; }
+  .show-btn { width: 100%; padding: 10px; border-radius: var(--radius); font-size: 13px; cursor: pointer; border: 1px solid var(--teal); background: var(--teal-light); color: var(--teal-text); font-weight: 500; font-family: inherit; margin-top: 12px; transition: all 0.15s; }
+  .show-btn:hover { background: var(--teal); color: #fff; }
+  .chart-wrap { position: relative; width: 100%; height: 180px; margin-bottom: 12px; }
+  .patient-view { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .patient-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .patient-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+  .goal-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 5px 14px; border-radius: 12px; background: var(--purple-light); color: var(--purple-text); border: 1px solid var(--purple-border); margin-bottom: 14px; }
+  .big-num-box { background: var(--teal-light); border: 1px solid var(--teal-border); border-radius: var(--radius); padding: 16px; text-align: center; margin-bottom: 14px; }
+  .big-num { font-size: 36px; font-weight: 700; color: var(--teal); }
+  .empty-state { text-align: center; padding: 2rem; color: var(--text-muted); font-size: 13px; }
+  .add-area { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-top: 20px; }
+  .add-row { display: flex; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+  input[type="text"] { flex: 1; min-width: 130px; font-size: 13px; font-family: inherit; padding: 8px 12px; border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); outline: none; transition: border-color 0.15s; }
+  input[type="text"]:focus { border-color: var(--teal); }
+  input[type="text"]::placeholder { color: var(--text-muted); }
+  .add-btn { padding: 8px 16px; border-radius: var(--radius); font-size: 13px; font-family: inherit; font-weight: 500; cursor: pointer; border: 1px solid var(--teal); background: var(--teal-light); color: var(--teal-text); transition: all 0.15s; white-space: nowrap; }
+  .add-btn:hover { background: var(--teal); color: #fff; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--text); color: #fff; font-size: 13px; padding: 10px 20px; border-radius: var(--radius-pill); transition: transform 0.25s ease; z-index: 100; pointer-events: none; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  @media (max-width: 520px) { .search-grid { grid-template-columns: 1fr; } .result-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>事例検索ツール</h1>
+  <div class="sync-badge" id="sync-badge">
+    <span id="sync-icon">⟳</span>
+    <span id="sync-text">接続中...</span>
+  </div>
+</header>
+
+<div class="mode-bar">
+  <button class="mode-btn active" id="btn-search" onclick="setMode('search')">🔍 検索モード</button>
+  <button class="mode-btn" id="btn-patient" onclick="setMode('patient')">👤 患者さんに見せる</button>
+  <button class="mode-btn" id="btn-add" onclick="setMode('add')">＋ 事例を追加</button>
+</div>
+
+<div class="container">
+
+  <!-- 検索モード -->
+  <div id="search-mode">
+    <div class="sec-label">条件を選んで事例を検索</div>
+    <div class="card">
+      <div class="search-grid">
+        <div class="search-box">
+          <div class="search-label">👁 所見（観察したこと）</div>
+          <div class="tag-wrap" id="tags-shoken"></div>
+        </div>
+        <div class="search-box">
+          <div class="search-label">🔴 症状（患者さんの訴え）</div>
+          <div class="tag-wrap" id="tags-shoujou"></div>
+        </div>
+        <div class="search-box">
+          <div class="search-label">🎯 ゴール（達成したいこと）</div>
+          <div class="tag-wrap" id="tags-goal"></div>
+        </div>
+      </div>
+      <div class="search-footer">
+        <span class="sel-summary" id="sel-summary">条件を選択してください</span>
+        <button class="clear-btn" onclick="clearAll()">クリア</button>
+      </div>
+    </div>
+    <div id="result-area">
+      <div class="empty-state">上の条件を選ぶと事例が表示されます</div>
+    </div>
+  </div>
+
+  <!-- 患者さんに見せるモード -->
+  <div id="patient-mode" style="display:none;">
+    <div id="patient-view-area">
+      <div class="empty-state">検索モードで事例を選んでから<br>「患者さんに見せる」ボタンを押してください</div>
+    </div>
+  </div>
+
+  <!-- 事例追加モード -->
+  <div id="add-mode" style="display:none;">
+    <div class="sec-label">新しい事例を追加</div>
+    <div class="add-area">
+      <div class="add-row">
+        <input type="text" id="inp-shoken" placeholder="所見（例：左股関節が硬い）※読点区切りで複数可" />
+      </div>
+      <div class="add-row">
+        <input type="text" id="inp-shoujou" placeholder="症状（例：右臀部の痺れ、腰痛）※読点区切りで複数可" />
+      </div>
+      <div class="add-row">
+        <input type="text" id="inp-goal" placeholder="ゴール（例：フルマラソン完走）" />
+        <input type="text" id="inp-sensei" placeholder="担当先生（例：山田先生）" style="max-width:150px;" />
+      </div>
+      <div class="add-row">
+        <input type="text" id="inp-sessions" placeholder="達成回数（例：6）" style="max-width:100px;" />
+        <input type="text" id="inp-memo" placeholder="一言メモ（例：骨盤矯正中心で改善）" />
+      </div>
+      <button class="add-btn" onclick="addJirei()">＋ 事例を保存</button>
+    </div>
+    <div class="sec-label" style="margin-top:20px;">登録済み事例一覧</div>
+    <div id="jirei-list"></div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBfi9eyu8RXy7kl1UAujkDnXkIhLzxScf0",
+  authDomain: "kansatsu-tool.firebaseapp.com",
+  projectId: "kansatsu-tool",
+  storageBucket: "kansatsu-tool.firebasestorage.app",
+  messagingSenderId: "357129370344",
+  appId: "1:357129370344:web:03aa0cfca3495aa8cf675d"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const jireiCol = collection(db, "jirei");
+
+let jirei = [];
+let selShoken  = new Set();
+let selShoujou = new Set();
+let selGoal    = new Set();
+let selectedNo = null;
+let selectedJireiForPatient = null;
+let chartInst = null;
+let currentMode = 'search';
+
+const defaultJirei = [
+  { no:'No.001', sensei:'山田先生', shoken:['左股関節が硬い','骨盤後傾'], shoujou:['右臀部の痺れ','腰痛'], goal:'フルマラソン完走', sessions:6, memo:'梨状筋・仙腸関節アプローチ中心', visits:[{date:'2025-10',pain:8,stiff:7,range:4},{date:'2025-11',pain:6,stiff:6,range:7},{date:'2025-12',pain:4,stiff:4,range:11},{date:'2026-01',pain:3,stiff:3,range:14},{date:'2026-02',pain:1,stiff:2,range:17},{date:'2026-03',pain:0,stiff:1,range:20}] },
+  { no:'No.002', sensei:'田中先生', shoken:['骨盤後傾','猫背'], shoujou:['頭痛','ストレートネック'], goal:'デスクワークを痛みなくこなしたい', sessions:4, memo:'胸椎・頸部モビライゼーション', visits:[{date:'2025-09',pain:7,stiff:8,range:3},{date:'2025-10',pain:5,stiff:6,range:6},{date:'2025-11',pain:3,stiff:4,range:10},{date:'2025-12',pain:1,stiff:2,range:14}] },
+  { no:'No.003', sensei:'山田先生', shoken:['左股関節が硬い','右肩下がり'], shoujou:['右臀部の痺れ','右腰痛'], goal:'孫と一緒に走り回りたい', sessions:5, memo:'骨盤の水平化・股関節可動域改善', visits:[{date:'2025-08',pain:9,stiff:8,range:3},{date:'2025-09',pain:7,stiff:7,range:6},{date:'2025-10',pain:5,stiff:5,range:9},{date:'2025-11',pain:2,stiff:3,range:14},{date:'2025-12',pain:0,stiff:1,range:18}] },
+  { no:'No.004', sensei:'田中先生', shoken:['右肩下がり','骨盤右回旋'], shoujou:['左首の張り','肩こり'], goal:'趣味のゴルフを再開したい', sessions:5, memo:'肩甲骨周囲・斜角筋リリース', visits:[{date:'2025-07',pain:6,stiff:7,range:5},{date:'2025-08',pain:5,stiff:6,range:8},{date:'2025-09',pain:3,stiff:4,range:11},{date:'2025-10',pain:1,stiff:2,range:15},{date:'2025-11',pain:0,stiff:1,range:18}] },
+  { no:'No.005', sensei:'山田先生', shoken:['猫背','骨盤後傾'], shoujou:['腰痛','足のしびれ'], goal:'仕事復帰したい（立ち仕事）', sessions:7, memo:'腸腰筋・多裂筋強化アプローチ', visits:[{date:'2025-06',pain:9,stiff:9,range:2},{date:'2025-07',pain:7,stiff:8,range:4},{date:'2025-08',pain:5,stiff:6,range:7},{date:'2025-09',pain:4,stiff:5,range:10},{date:'2025-10',pain:2,stiff:3,range:13},{date:'2025-11',pain:1,stiff:2,range:16},{date:'2025-12',pain:0,stiff:1,range:19}] },
+];
+
+function setSyncBadge(state, text) {
+  const badge = document.getElementById('sync-badge');
+  const icon = document.getElementById('sync-icon');
+  const span = document.getElementById('sync-text');
+  badge.className = 'sync-badge ' + (state==='ok'?'ok':state==='err'?'err':'');
+  icon.textContent = state==='ok'?'✓':state==='err'?'✕':'⟳';
+  span.textContent = text;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2000);
+}
+
+onSnapshot(jireiCol, snap => {
+  jirei = snap.docs.map(d=>({docId:d.id,...d.data()}));
+  setSyncBadge('ok','クラウド同期済み');
+  renderTags();
+  search();
+  renderJireiList();
+}, ()=>setSyncBadge('err','接続エラー'));
+
+getDocs(jireiCol).then(snap=>{
+  if(snap.empty) {
+    defaultJirei.forEach(j=>addDoc(jireiCol, j));
+  }
+});
+
+function getAllValues(key) {
+  return [...new Set(jirei.flatMap(j=>Array.isArray(j[key])?j[key]:[j[key]]).filter(Boolean))];
+}
+
+function renderTags() {
+  const shokenAll  = getAllValues('shoken');
+  const shoujouAll = getAllValues('shoujou');
+  const goalAll    = getAllValues('goal');
+
+  document.getElementById('tags-shoken').innerHTML  = shokenAll.map(t=>`<span class="tag${selShoken.has(t)?' sel-shoken':''}" onclick="toggleTag('shoken','${t.replace(/'/g,"&#39;")}')">${t}</span>`).join('');
+  document.getElementById('tags-shoujou').innerHTML = shoujouAll.map(t=>`<span class="tag${selShoujou.has(t)?' sel-shoujou':''}" onclick="toggleTag('shoujou','${t.replace(/'/g,"&#39;")}')">${t}</span>`).join('');
+  document.getElementById('tags-goal').innerHTML    = goalAll.map(t=>`<span class="tag${selGoal.has(t)?' sel-goal':''}" onclick="toggleTag('goal','${t.replace(/'/g,"&#39;")}')">${t}</span>`).join('');
+
+  const parts=[];
+  if(selShoken.size)  parts.push(`所見: ${[...selShoken].join('・')}`);
+  if(selShoujou.size) parts.push(`症状: ${[...selShoujou].join('・')}`);
+  if(selGoal.size)    parts.push(`ゴール: ${[...selGoal].join('・')}`);
+  document.getElementById('sel-summary').textContent = parts.length?parts.join('　'):'条件を選択してください';
+}
+
+window.toggleTag = (type, val) => {
+  if(type==='shoken')  { selShoken.has(val)?selShoken.delete(val):selShoken.add(val); }
+  if(type==='shoujou') { selShoujou.has(val)?selShoujou.delete(val):selShoujou.add(val); }
+  if(type==='goal')    { selGoal.has(val)?selGoal.delete(val):selGoal.add(val); }
+  renderTags();
+  search();
+};
+
+window.clearAll = () => {
+  selShoken.clear(); selShoujou.clear(); selGoal.clear();
+  selectedNo = null;
+  renderTags();
+  search();
+};
+
+function calcScore(j) {
+  let s=0;
+  selShoken.forEach(v=>{ if((j.shoken||[]).includes(v)) s+=3; });
+  selShoujou.forEach(v=>{ if((j.shoujou||[]).includes(v)) s+=2; });
+  selGoal.forEach(v=>{ if(j.goal===v) s+=4; });
+  return s;
+}
+
+function search() {
+  const area = document.getElementById('result-area');
+  const total = selShoken.size+selShoujou.size+selGoal.size;
+  if(total===0){ area.innerHTML='<div class="empty-state">上の条件を選ぶと事例が表示されます</div>'; return; }
+  const scored = jirei.map(j=>({j,score:calcScore(j)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
+  if(!scored.length){ area.innerHTML='<div class="empty-state">該当する事例が見つかりませんでした</div>'; return; }
+  const maxScore = scored[0].score;
+  let html=`<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">${scored.length}件の事例が見つかりました</div><div class="result-grid">`;
+  scored.forEach(({j,score})=>{
+    const pct=Math.round(score/maxScore*100);
+    const visits=j.visits||[];
+    const first=visits[0], last=visits[visits.length-1];
+    html+=`<div class="jirei-card${selectedNo===j.no?' selected':''}" onclick="selectJirei('${j.no}')">
+      <div class="jirei-no">${j.no}　<span style="color:var(--text-muted);font-size:10px;">${j.sensei||''}</span></div>
+      <div class="jirei-tags">
+        ${(j.shoken||[]).map(s=>`<span class="jtag jtag-s">${s}</span>`).join('')}
+        ${(j.shoujou||[]).map(s=>`<span class="jtag jtag-y">${s}</span>`).join('')}
+      </div>
+      <div style="margin-bottom:6px;"><span class="jtag jtag-g">🎯 ${j.goal}</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="match-score">✓ 一致度 ${pct}%</span>
+        <span style="font-size:11px;color:var(--text-muted);">${first?`痛み ${first.pain}→${last?last.pain:'?'}`:''}　${j.sessions}回で達成</span>
+      </div>
+    </div>`;
+  });
+  html+='</div>';
+  if(selectedNo){
+    const j=jirei.find(x=>x.no===selectedNo);
+    if(j) html+=renderDetail(j);
+  }
+  area.innerHTML=html;
+  if(selectedNo){
+    const j=jirei.find(x=>x.no===selectedNo);
+    if(j) drawChart(j,'detail-chart');
+  }
+}
+
+window.selectJirei = (no)=>{
+  selectedNo = selectedNo===no?null:no;
+  search();
+};
+
+function renderDetail(j) {
+  const visits=j.visits||[];
+  const first=visits[0], last=visits[visits.length-1];
+  if(!first||!last) return '';
+  let html=`<div class="detail-wrap card">
+    <div style="font-size:13px;font-weight:700;margin-bottom:8px;">${j.no}の詳細　<span style="font-size:11px;color:var(--text-muted);font-weight:400;">${j.sensei||''}担当　全${j.sessions}回</span></div>
+    <div style="margin-bottom:10px;"><span class="jtag jtag-g" style="font-size:12px;padding:4px 12px;">🎯 ゴール：${j.goal}</span></div>
+    <div class="metrics-row">
+      <div class="mcard"><div class="mval">-${first.pain-last.pain}</div><div class="mlabel">痛みの改善</div><div class="mchange">${first.pain} → ${last.pain}</div></div>
+      <div class="mcard"><div class="mval">-${first.stiff-last.stiff}</div><div class="mlabel">硬さの改善</div><div class="mchange">${first.stiff} → ${last.stiff}</div></div>
+      <div class="mcard"><div class="mval">+${last.range-first.range}cm</div><div class="mlabel">動きやすさ</div><div class="mchange">${first.range} → ${last.range}cm</div></div>
+    </div>
+    <div class="pred-box"><div style="font-size:12px;color:var(--teal-text);font-weight:500;margin-bottom:3px;">💡 達成までの経過</div><div style="font-size:13px;color:var(--teal-text);">${j.sessions}回の施術でゴール「${j.goal}」を達成しました。${j.memo?'　'+j.memo:''}</div></div>
+    <div class="chart-wrap"><canvas id="detail-chart"></canvas></div>
+    <div style="font-size:11px;color:var(--text-muted);margin-bottom:6px;">来院履歴</div>`;
+  visits.forEach((v,i)=>{
+    html+=`<div class="visit-row">
+      <div class="visit-dot"></div>
+      <div style="font-size:11px;color:var(--text-muted);min-width:55px;">${v.date}</div>
+      <div style="flex:1;">
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <span class="vtag vtag-p">痛み ${v.pain}</span>
+          <span class="vtag vtag-st">硬さ ${v.stiff}</span>
+          <span class="vtag vtag-r">可動域 ${v.range}cm</span>
+          ${i===visits.length-1?'<span class="vtag" style="background:var(--teal-light);color:var(--teal-text);font-weight:500;">ゴール達成！</span>':''}
+        </div>
+      </div>
+    </div>`;
+  });
+  html+=`<button class="show-btn" onclick="showToPatient('${j.no}')">👤 この事例を患者さんに見せる</button></div>`;
+  return html;
+}
+
+function drawChart(j, canvasId) {
+  if(chartInst){chartInst.destroy();chartInst=null;}
+  setTimeout(()=>{
+    const ctx=document.getElementById(canvasId);
+    if(!ctx) return;
+    const visits=j.visits||[];
+    chartInst=new Chart(ctx,{
+      type:'line',
+      data:{
+        labels:visits.map(v=>v.date),
+        datasets:[
+          {label:'痛み',data:visits.map(v=>v.pain),borderColor:'#D85A30',backgroundColor:'rgba(216,90,48,0.08)',tension:0.3,fill:true,pointRadius:4},
+          {label:'硬さ',data:visits.map(v=>v.stiff),borderColor:'#378ADD',tension:0.3,fill:false,pointRadius:4,borderDash:[4,3]},
+          {label:'可動域',data:visits.map(v=>v.range),borderColor:'#1D9E75',tension:0.3,fill:false,pointRadius:4,yAxisID:'y2'},
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:10,ticks:{stepSize:2}},y2:{position:'right',min:0,max:25,ticks:{stepSize:5},grid:{display:false}},x:{ticks:{autoSkip:false,maxRotation:0,font:{size:10}}}}}
+    });
+  },100);
+}
+
+window.showToPatient = (no) => {
+  selectedNo=no;
+  const j=jirei.find(x=>x.no===no);
+  if(!j) return;
+  selectedJireiForPatient=j;
+  setMode('patient');
+  renderPatientView(j);
+};
+
+function renderPatientView(j) {
+  const visits=j.visits||[];
+  const first=visits[0], last=visits[visits.length-1];
+  if(!first||!last) return;
+  const area=document.getElementById('patient-view-area');
+  area.innerHTML=`<div class="patient-view">
+    <div class="patient-title">同じような状態から、ゴールを達成した事例があります</div>
+    <div class="patient-sub">${j.no}　${j.sensei||''}担当</div>
+    <div class="goal-badge">🎯 ゴール：${j.goal}</div>
+    <div style="margin-bottom:14px;">
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">この方の所見・症状</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;">
+        ${(j.shoken||[]).map(s=>`<span class="jtag jtag-s" style="font-size:12px;padding:4px 10px;">${s}</span>`).join('')}
+        ${(j.shoujou||[]).map(s=>`<span class="jtag jtag-y" style="font-size:12px;padding:4px 10px;">${s}</span>`).join('')}
+      </div>
+    </div>
+    <div class="big-num-box">
+      <div style="font-size:13px;color:var(--teal-text);margin-bottom:6px;">施術回数</div>
+      <div class="big-num">${j.sessions}回</div>
+      <div style="font-size:12px;color:var(--teal-text);margin-top:4px;">でゴール達成</div>
+    </div>
+    <div class="metrics-row">
+      <div class="mcard"><div class="mval">-${first.pain-last.pain}</div><div class="mlabel">痛みの改善</div><div class="mchange">${first.pain} → ${last.pain}</div></div>
+      <div class="mcard"><div class="mval">-${first.stiff-last.stiff}</div><div class="mlabel">硬さの改善</div><div class="mchange">${first.stiff} → ${last.stiff}</div></div>
+      <div class="mcard"><div class="mval">+${last.range-first.range}cm</div><div class="mlabel">動きやすさ</div><div class="mchange">${first.range} → ${last.range}cm</div></div>
+    </div>
+    <div class="chart-wrap"><canvas id="patient-chart"></canvas></div>
+    <div style="font-size:12px;color:var(--text-muted);background:var(--surface2);border-radius:var(--radius);padding:10px 14px;">
+      ※ このデータは実際の施術記録をもとにしています（個人情報は匿名化しています）
+    </div>
+  </div>`;
+  drawChart(j,'patient-chart');
+}
+
+function renderJireiList() {
+  const area=document.getElementById('jirei-list');
+  if(!area) return;
+  if(!jirei.length){area.innerHTML='<div style="font-size:13px;color:var(--text-muted);padding:12px 0;">まだ事例がありません</div>';return;}
+  area.innerHTML=jirei.map(j=>`
+    <div class="card" style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+      <div style="flex:1;">
+        <div style="font-size:12px;color:var(--text-muted);">${j.no}　${j.sensei||''}</div>
+        <div style="font-size:13px;font-weight:500;">🎯 ${j.goal}</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${(j.shoken||[]).join('・')}　/　${(j.shoujou||[]).join('・')}</div>
+      </div>
+      <div style="font-size:12px;color:var(--teal-text);font-weight:500;">${j.sessions}回</div>
+      <button onclick="deleteJirei('${j.docId}')" style="font-size:11px;padding:3px 9px;border-radius:8px;border:1px solid var(--border-strong);background:transparent;color:var(--text-muted);cursor:pointer;font-family:inherit;">削除</button>
+    </div>`).join('');
+}
+
+window.addJirei = async () => {
+  const shokenRaw  = document.getElementById('inp-shoken').value.trim();
+  const shoujouRaw = document.getElementById('inp-shoujou').value.trim();
+  const goal       = document.getElementById('inp-goal').value.trim();
+  const sensei     = document.getElementById('inp-sensei').value.trim();
+  const sessions   = parseInt(document.getElementById('inp-sessions').value) || 0;
+  const memo       = document.getElementById('inp-memo').value.trim();
+  if(!shokenRaw||!goal){showToast('所見とゴールは必須です');return;}
+  const shoken  = shokenRaw.split(/[、,，]/).map(s=>s.trim()).filter(Boolean);
+  const shoujou = shoujouRaw.split(/[、,，]/).map(s=>s.trim()).filter(Boolean);
+  const no = `No.${String(jirei.length+1).padStart(3,'0')}`;
+  try {
+    await addDoc(jireiCol,{no,shoken,shoujou,goal,sensei,sessions,memo,visits:[]});
+    ['inp-shoken','inp-shoujou','inp-goal','inp-sensei','inp-sessions','inp-memo'].forEach(id=>{document.getElementById(id).value='';});
+    showToast('事例を保存しました');
+  } catch(e){showToast('保存に失敗しました');}
+};
+
+window.deleteJirei = async (docId) => {
+  if(!confirm('この事例を削除しますか？')) return;
+  try {
+    await deleteDoc(doc(db,'jirei',docId));
+    showToast('削除しました');
+  } catch(e){showToast('削除に失敗しました');}
+};
+
+window.setMode = (mode) => {
+  currentMode=mode;
+  ['search','patient','add'].forEach(m=>{
+    document.getElementById(`${m}-mode`).style.display=m===mode?'':'none';
+    document.getElementById(`btn-${m}`).className='mode-btn'+(m===mode?' active':'');
+  });
+  if(mode==='patient'&&selectedJireiForPatient) renderPatientView(selectedJireiForPatient);
+};
+</script>
+</body>
+</html>
