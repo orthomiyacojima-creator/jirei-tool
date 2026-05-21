@@ -172,7 +172,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
-import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, getDocs } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
+import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, getDocs, query, where } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBfi9eyu8RXy7kl1UAujkDnXkIhLzxScf0",
@@ -185,6 +185,7 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+const CLINIC_ID = new URLSearchParams(window.location.search).get('clinic') || 'clinic_001';
 const jireiCol = collection(db, "jirei");
 
 let jirei = [];
@@ -220,7 +221,7 @@ function showToast(msg) {
   setTimeout(()=>t.classList.remove('show'), 2000);
 }
 
-onSnapshot(jireiCol, snap => {
+onSnapshot(query(jireiCol, where("clinicId","==",CLINIC_ID)), snap => {
   jirei = snap.docs.map(d=>({docId:d.id,...d.data()}));
   setSyncBadge('ok','クラウド同期済み');
   renderTags();
@@ -228,7 +229,7 @@ onSnapshot(jireiCol, snap => {
   renderJireiList();
 }, ()=>setSyncBadge('err','接続エラー'));
 
-getDocs(jireiCol).then(snap=>{
+getDocs(query(jireiCol, where('clinicId','==',CLINIC_ID))).then(snap=>{
   if(snap.empty) {
     defaultJirei.forEach(j=>addDoc(jireiCol, j));
   }
@@ -444,7 +445,7 @@ window.addJirei = async () => {
   const shoujou = shoujouRaw.split(/[、,，]/).map(s=>s.trim()).filter(Boolean);
   const no = `No.${String(jirei.length+1).padStart(3,'0')}`;
   try {
-    await addDoc(jireiCol,{no,shoken,shoujou,goal,sensei,sessions,memo,visits:[]});
+    await addDoc(jireiCol,{no,shoken,shoujou,goal,sensei,sessions,memo,visits:[],clinicId:CLINIC_ID});
     ['inp-shoken','inp-shoujou','inp-goal','inp-sensei','inp-sessions','inp-memo'].forEach(id=>{document.getElementById(id).value='';});
     showToast('事例を保存しました');
   } catch(e){showToast('保存に失敗しました');}
